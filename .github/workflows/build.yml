@@ -1,0 +1,88 @@
+name: build
+
+# Собираем из основной ветки: main → Windows, Ubuntu, macOS (Apple Silicon).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: Ubuntu x64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - name: macOS (Apple Silicon)
+            os: macos-latest
+            target: aarch64-apple-darwin
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Установить Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Кэш cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      # Linux: egui/glow тянет системные библиотеки для окна.
+      - name: Зависимости (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libx11-dev libxcb1-dev libxcursor-dev \
+            libxrandr-dev libxi-dev libgl1-mesa-dev pkg-config
+
+      - name: Сборка
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Тесты
+        run: cargo test --release --target ${{ matrix.target }}
+
+      - name: Артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-deploy-normal-inet-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/auto-deploy-normal-inet
+            target/${{ matrix.target }}/release/auto-deploy-normal-inet.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Выложить сборки
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Упаковать и прикрепить
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/auto-deploy-normal-inet*
+          body: |
+            Автоматическая сборка из ветки `main`.
+
+            - Windows x64
+            - Ubuntu x64
+            - macOS (Apple Silicon)
