@@ -71,15 +71,39 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Публикация релиза требует прав на запись в содержимое репозитория.
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
 
-      - name: Упаковать и прикрепить
+      - name: Упаковать
+        run: |
+          cd artifacts
+          for d in */; do
+            n="${d%/}"
+            ( cd "$n" && zip -qr "../${n}.zip" . )
+          done
+          ls -la *.zip
+
+      - name: Архивы сборок
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-deploy-normal-inet-builds
+          path: artifacts/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      # Релиз — best effort: его сбой не должен ронять сборку.
+      - name: Обновить релиз ci-latest
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/**/auto-deploy-normal-inet*
+          tag_name: ci-latest
+          prerelease: true
+          files: artifacts/*.zip
           body: |
             Автоматическая сборка из ветки `main`.
 

@@ -355,7 +355,12 @@ systemctl stop x-ui 2>/dev/null || true
 if [ ! -x "${XUI_DIR}/bin/xray-linux-amd64" ] || ! "${XUI_DIR}/bin/xray-linux-amd64" version 2>&1 | grep -q "Xray ${XRAY_VER}"; then
   fetch "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VER}/Xray-linux-64.zip" /tmp/xray.zip
   mkdir -p "${XUI_DIR}/bin"
-  unzip -o /tmp/xray.zip -d "${XUI_DIR}/bin" >/dev/null
+  # unzip есть не везде (минимальные образы) → распаковываем через python3 zipfile
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -o /tmp/xray.zip -d "${XUI_DIR}/bin" >/dev/null
+  else
+    python3 -m zipfile -e /tmp/xray.zip "${XUI_DIR}/bin"
+  fi
   rm -f /tmp/xray.zip
   chmod +x "${XUI_DIR}/bin/xray-linux-amd64" || true
 fi
