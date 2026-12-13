@@ -199,7 +199,17 @@ if [ ! -x "${XUI_DIR}/bin/xray-linux-amd64" ] || ! "${XUI_DIR}/bin/xray-linux-am
   mkdir -p "${XUI_DIR}/bin"
   unzip -o /tmp/xray.zip -d "${XUI_DIR}/bin" >/dev/null
   rm -f /tmp/xray.zip
-  chmod +x "${XUI_DIR}/bin/xray-linux-amd64" || true
+  # В архиве Xray бинарник называется "xray", а панель 3x-ui запускает
+  # "xray-linux-amd64". Без этой подстановки продолжает работать старый бинарник
+  # из бандла панели (26.7.11+), а он ломает REALITY.
+  if [ -f "${XUI_DIR}/bin/xray" ]; then
+    [ -f "${XUI_DIR}/bin/xray-linux-amd64" ] && \
+      cp -f "${XUI_DIR}/bin/xray-linux-amd64" "${XUI_DIR}/bin/xray-linux-amd64.bak" || true
+    cp -f "${XUI_DIR}/bin/xray" "${XUI_DIR}/bin/xray.tmp"
+    install -m 755 "${XUI_DIR}/bin/xray.tmp" "${XUI_DIR}/bin/xray-linux-amd64"
+    rm -f "${XUI_DIR}/bin/xray.tmp"
+  fi
+  chmod +x "${XUI_DIR}/bin/xray-linux-amd64" 2>/dev/null || true
 fi
 "${XUI_DIR}/bin/xray-linux-amd64" version 2>&1 | head -1 || true
 
